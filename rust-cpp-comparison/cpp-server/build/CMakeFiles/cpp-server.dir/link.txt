@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -Wl,--dependency-file=CMakeFiles/cpp-server.dir/link.d "CMakeFiles/cpp-server.dir/src/main.cpp.o" -o cpp-server
