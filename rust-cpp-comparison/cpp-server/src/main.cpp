@@ -245,6 +245,7 @@ awaitable<void> accept_loop(
 
     for (;;) {
         tcp::socket socket = co_await acceptor.async_accept(use_awaitable);
+        socket.set_option(tcp::no_delay(true));  //dodato
         const auto id = next_id.fetch_add(1, std::memory_order_relaxed);
         auto session = std::make_shared<Session>(std::move(socket), broker, id);
         broker->add_client(id, session);

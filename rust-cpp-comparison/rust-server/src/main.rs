@@ -11,8 +11,6 @@ use tokio::{
     sync::mpsc,
 };
 
-const CLIENT_QUEUE_CAPACITY: usize = 4096;
-
 #[derive(Default)]
 struct BrokerState {
     clients: HashMap<u64, mpsc::UnboundedSender<String>>,
@@ -58,8 +56,6 @@ impl Broker {
 
         let outgoing = format!("MESSAGE {topic} {message}\n");
         for sender in senders {
-            // The bounded per-client queue prevents unlimited memory growth.
-            // A full/closed queue is reported in the server log.
             if sender.send(outgoing.clone()).is_err() {
                 eprintln!("A client disconnected while a message was being queued.");
             }
@@ -86,6 +82,7 @@ async fn handle_client(
     client_id: u64,
     broker: Arc<Broker>,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
+    stream.set_nodelay(true)?;   //dodato
     let (reader, mut writer) = stream.into_split();
     let mut lines = BufReader::new(reader).lines();
 
@@ -103,7 +100,12 @@ async fn handle_client(
 
     println!("Client {client_id} connected. Active clients: {}", broker.client_count());
 
-    while let Some(line) = lines.next_line().await? {
+    loop {  //izmenjeno
+        let line = match lines.next_line().await {
+            Ok(Some(line)) => line,
+            Ok(None) => break,
+            Err(e) => { eprintln!("Client {client_id} read error: {e}"); break; }
+        };
         let line = line.trim_end_matches('\r');
         let mut parts = line.splitn(3, ' ');
         let command = parts.next().unwrap_or("");
